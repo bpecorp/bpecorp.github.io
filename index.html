@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Minha Escala</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c8321e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Escala">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%92%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#f6f4f1;--card:#fff;--tx:#1c1b1a;--mu:#6b6761;--ac:#c8321e;--ac2:#fbe4df;--bd:#e4e0da}
+@media(prefers-color-scheme:dark){:root{--bg:#141311;--card:#201e1c;--tx:#f1eee9;--mu:#a29d95;--ac:#ff6a52;--ac2:#3a1e19;--bd:#34312d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 2px}
+.mu{color:var(--mu);font-size:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
+select,input[type=text],.btn{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+.btn{background:var(--ac);color:#fff;border:0;font-weight:600;cursor:pointer;margin-top:8px}
+.btn.sec{background:transparent;color:var(--ac);border:1px solid var(--bd)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.top .btn{width:auto;margin:0;padding:8px 12px;font-size:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chip{background:var(--ac2);color:var(--ac);border-radius:99px;padding:4px 12px;font-size:14px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+.wd{text-align:center;font-size:12px;color:var(--mu)}
+.d{aspect-ratio:1;border-radius:10px;border:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;cursor:pointer;background:transparent;color:var(--tx);padding:0}
+.d b{font-size:11px;color:var(--ac)}
+.d.on{background:var(--ac);color:#fff;border-color:var(--ac)}.d.on b{color:#fff}
+.d.today{outline:2px solid var(--tx)}
+.d.sel{box-shadow:0 0 0 3px var(--ac2)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--bd)}
+.row:first-child{border-top:0}
+.row span:last-child{color:var(--mu);text-align:right}
+.note{background:var(--ac2);border-radius:10px;padding:10px;margin-top:8px;font-size:14px}
+#err{color:var(--ac);font-size:14px;margin-top:8px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+<div><h1>🚒 Minha Escala</h1><div class="mu" id="sub">Carregando…</div></div>
+<button class="btn" id="rf">Atualizar</button>
+</div>
+<div id="err"></div>
+
+<div id="app" class="hide">
+<div class="card">
+<select id="who" aria-label="Escolha o nome"></select>
+<div class="chips" id="chips"></div>
+</div>
+<div class="card">
+<div id="mon" style="font-weight:600"></div>
+<div class="grid" id="wds"></div>
+<div class="grid" id="cal"></div>
+</div>
+<div class="card hide" id="detc"><div id="det"></div></div>
+<div class="card"><div style="font-weight:600;margin-bottom:4px">Meus serviços</div><div id="list"></div></div>
+</div>
+
+<div class="card" id="cfgc">
+<div style="font-weight:600;margin-bottom:8px">Link da planilha do mês</div>
+<input type="text" id="lnk" placeholder="Cole o link do Google Planilhas" autocomplete="off">
+<button class="btn" id="sv">Salvar e carregar</button>
+<div class="mu" style="margin-top:8px" id="stamp"></div>
+</div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const t=x=>String(x==null?'':x).trim();
+const nz=s=>t(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const MES=['','janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+let D=null,sel='',selDay=0;
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* configuração: endereço (?id=...&gid=...&nome=...) tem prioridade, senão o que ficou salvo */
+const q=new URLSearchParams(location.search);
+const cfg={id:q.get('id')||ls.get('esc-id'),gid:q.get('gid')||ls.get('esc-gid'),nome:q.get('nome')||''};
+function fromLink(s){
+  const m=s.match(/\/d\/([\w-]+)/),g=s.match(/[#&?]gid=(\d+)/);
+  return m?{id:m[1],gid:g?g[1]:''}:null;
+}
+
+function csv(s){
+  const r=[];let row=[],f='',qt=false;
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(qt){if(c==='"'){if(s[i+1]==='"'){f+='"';i++}else qt=false}else f+=c}
+    else if(c==='"')qt=true;
+    else if(c===','){row.push(f);f=''}
+    else if(c==='\n'){row.push(f);r.push(row);row=[];f=''}
+    else if(c!=='\r')f+=c;
+  }
+  row.push(f);r.push(row);return r;
+}
+
+function parse(rows){
+  const h=rows.findIndex(r=>r.some(c=>t(c).toUpperCase()==='NOME DE GUERRA'));
+  if(h<0)throw 0;
+  const cN=rows[h].findIndex(c=>t(c).toUpperCase()==='NOME DE GUERRA');
+  const cE=rows[h].findIndex(c=>t(c).toUpperCase()==='ESCALA');
+  let dr=-1;
+  for(let i=h;i<h+6&&i<rows.length;i++){if(parseInt(rows[i][cE+1],10)===1&&parseInt(rows[i][cE+2],10)===2){dr=i;break}}
+  if(dr<0)throw 0;
+  const cols=[];
+  for(let c=cE+1;c<rows[dr].length;c++){if(/^\d+$/.test(t(rows[dr][c]))&&parseInt(rows[dr][c],10)===cols.length+1)cols.push(c);else break}
+  const letters=cols.map(c=>t(rows[h][c]).toUpperCase());
+  const fs=letters.indexOf('D')+1;
+  const off=fs>0?(((1-fs)%7)+7)%7:0;
+  let cT=-1;
+  for(let i=dr;i<dr+3&&cT<0;i++)cT=(rows[i]||[]).findIndex(c=>t(c).toLowerCase()==='tipo');
+  const leg={};
+  if(cT>=0)for(let i=dr+1;i<rows.length;i++){const n=t(rows[i][cT]),k=t(rows[i][cT+1]);if(n&&k&&n!=='*'&&k.length<=3&&!leg[k])leg[k]=n}
+  const people=[];
+  for(let i=dr+1;i<rows.length;i++){
+    const r=rows[i];
+    if(t(r[cE]).toUpperCase()==='BBMM')break;
+    const nm=t(r[cN]).replace(/\*+/g,'').trim();
+    if(nm&&t(r[cE]))people.push({nome:nm,esc:t(r[cE]),c:cols.map(x=>t(r[x]))});
+  }
+  if(!people.length)throw 0;
+  const mis={};let mo=0,yr=0;
+  const mi=rows.findIndex(r=>r.some(c=>/MISS[ÕO]ES/i.test(t(c))));
+  if(mi>=0)for(let i=mi+1;i<rows.length;i++){
+    const r=rows[i];let dt=null;const tx=[];
+    r.forEach(c=>{const s=t(c);const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m&&!dt)dt=m;else if(s)tx.push(s)});
+    if(dt){if(!mo){mo=+dt[2];yr=+dt[3]<100?2000+ +dt[3]:+dt[3]}if(tx.length)mis[+dt[1]]=tx.join(' · ')}
+  }
+  return{people,leg,off,n:cols.length,mis,mo,yr};
+}
+
+async function go(){
+  $('#err').textContent='';
+  if(!cfg.id){$('#sub').textContent='Cole o link da planilha abaixo.';return}
+  $('#sub').textContent='Atualizando…';
+  try{
+    const u='https://docs.google.com/spreadsheets/d/'+cfg.id+'/gviz/tq?tqx=out:csv'+(cfg.gid?'&gid='+cfg.gid:'');
+    const res=await fetch(u);
+    if(!res.ok)throw 0;
+    D=parse(csv(await res.text()));
+    start();
+    const n=new Date();
+    $('#stamp').textContent='Atualizado às '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+  }catch(e){
+    $('#sub').textContent=D?'Não consegui atualizar agora':'Não consegui carregar';
+    $('#err').textContent='Confere se o link está certo e aberto para qualquer pessoa, e se a aba principal é a primeira da planilha.';
+  }
+}
+
+function start(){
+  $('#app').classList.remove('hide');
+  const ps=D.people.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  $('#who').innerHTML=ps.map(p=>'<option>'+esc(p.nome)+'</option>').join('');
+  const want=cfg.nome&&ps.find(p=>nz(p.nome).includes(nz(cfg.nome)));
+  const last=ls.get('esc-nome');
+  const keep=ps.find(p=>p.nome===sel);
+  sel=(want&&want.nome)||(keep&&keep.nome)||(ps.find(p=>p.nome===last)||ps[0]).nome;
+  $('#who').value=sel;
+  $('#sub').textContent=D.mo?'Escala de '+MES[D.mo]+' de '+D.yr:'Escala carregada';
+  draw();
+}
+
+function draw(){
+  const p=D.people.find(x=>x.nome===sel);if(!p)return;
+  const days=p.c.filter(x=>x).length;
+  $('#chips').innerHTML='<span class="chip">'+esc(p.esc)+'</span><span class="chip">'+days+(days===1?' serviço':' serviços')+' no mês</span>';
+  $('#mon').textContent=D.mo?MES[D.mo][0].toUpperCase()+MES[D.mo].slice(1)+' '+D.yr:'Calendário';
+  $('#wds').innerHTML=WD.map(w=>'<div class="wd">'+w[0]+'</div>').join('');
+  const now=new Date();
+  let h='';
+  for(let i=0;i<D.off;i++)h+='<div></div>';
+  for(let d=1;d<=D.n;d++){
+    const k=p.c[d-1];
+    const td=D.mo&&D.mo===now.getMonth()+1&&D.yr===now.getFullYear()&&d===now.getDate();
+    h+='<button class="d'+(k?' on':'')+(td?' today':'')+(d===selDay?' sel':'')+'" data-d="'+d+'">'+d+(k?'<b>'+esc(k)+'</b>':'')+'</button>';
+  }
+  $('#cal').innerHTML=h;
+  let l='';
+  p.c.forEach((k,i)=>{if(k)l+='<div class="row"><span>'+WD[(D.off+i)%7]+', '+String(i+1).padStart(2,'0')+'</span><span>'+esc(D.leg[k]||k)+'</span></div>'});
+  $('#list').innerHTML=l||'<div class="mu">Nenhum serviço de guarnição neste mês.</div>';
+  detail();
+}
+
+function detail(){
+  const c=$('#detc');
+  if(!selDay){c.classList.add('hide');return}
+  c.classList.remove('hide');
+  const d=selDay,i=d-1;
+  let h='<div style="font-weight:600;margin-bottom:4px">'+WD[(D.off+i)%7]+', '+String(d).padStart(2,'0')+' · quem está de serviço</div>';
+  const w=D.people.filter(p=>p.c[i]);
+  h+=w.length?w.map(p=>'<div class="row"><span>'+esc(p.nome)+'</span><span>'+esc(D.leg[p.c[i]]||p.c[i])+'</span></div>').join(''):'<div class="mu">Ninguém escalado neste dia.</div>';
+  if(D.mis[d])h+='<div class="note">'+esc(D.mis[d])+'</div>';
+  $('#det').innerHTML=h;
+}
+
+$('#who').addEventListener('change',e=>{sel=e.target.value;cfg.nome='';ls.set('esc-nome',sel);draw()});
+$('#cal').addEventListener('click',e=>{const b=e.target.closest('.d');if(!b)return;selDay=selDay===+b.dataset.d?0:+b.dataset.d;draw()});
+$('#rf').addEventListener('click',go);
+$('#sv').addEventListener('click',()=>{
+  const r=fromLink($('#lnk').value);
+  if(!r){$('#err').textContent='Esse não parece um link do Google Planilhas.';return}
+  cfg.id=r.id;cfg.gid=r.gid;selDay=0;
+  ls.set('esc-id',r.id);ls.set('esc-gid',r.gid);
+  $('#lnk').value='';D=null;go();
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg.id)go()});
+go();
+</script>
+</body>
+</html>
