@@ -66,6 +66,10 @@ input[type=text],.btn{width:100%;font:inherit;padding:12px;border-radius:10px;bo
 .br{height:46px;margin-bottom:8px;display:block}
 .hero .rf{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;left:auto;max-width:none;margin:0;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
 .hero .al{margin-top:10px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:99px;padding:5px 13px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.mdots{position:absolute;top:2px;left:2px;display:flex;gap:2px}
+.md{width:11px;height:11px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 0 6px 2px var(--c);animation:glow 1.8s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 3px 1px var(--c);opacity:.8}50%{box-shadow:0 0 10px 4px var(--c);opacity:1}}
+@media(prefers-reduced-motion:reduce){.md{animation:none}}
 .hide{display:none}
 </style>
 </head>
@@ -98,6 +102,7 @@ input[type=text],.btn{width:100%;font:inherit;padding:12px;border-radius:10px;bo
 <div id="mon" style="font-weight:600"></div>
 <div class="grid" id="wds"></div>
 <div class="grid" id="cal"></div>
+<div class="mu" style="margin-top:8px">Bolinha que brilha: a missão do dia cita a pessoa. Bolinha laranja: dia com alteração.</div>
 </div>
 <div class="card hide" id="detc"><div id="det"></div></div>
 <div class="card hide" id="listc"><div style="font-weight:600;margin-bottom:4px">Serviços do mês</div><div id="list"></div></div>
@@ -138,6 +143,20 @@ const lab=(k,bc)=>bc?(BCL[k]||k):(D.leg[k]||k);
 const isb=f=>f.t==='BC'?1:0;
 const find=f=>D?lst(f.t).find(p=>p.nome===f.n):null;
 const colOf=f=>PAL[f.col%PAL.length];
+const RK=/^(\d+[º°]?|sd|cb|sgt|st|ten|cap|maj|cel|bm|bcp|bc|al)$/i;
+function keysOf(f){
+  const nm=f.n.replace(/\*+/g,' ').trim();
+  if(f.t==='BM'){const k=nm.split(/\s+/).filter(w=>!RK.test(w)).join(' ');return k?[k]:[]}
+  const ws=nm.split(/\s+/).filter(w=>w.length>2);
+  const up=ws.filter(w=>w===w.toUpperCase()&&/[A-ZÀ-Ý]/.test(w));
+  return up.length?up:(ws.length?[ws[ws.length-1]]:[]);
+}
+const flat=s=>' '+nz(s).replace(/[^a-z0-9]+/g,' ').trim()+' ';
+function mentions(f,d){
+  const tx=D&&D.mis&&D.mis[d];if(!tx)return false;
+  const x=flat(tx);
+  return keysOf(f).some(k=>{const y=flat(k).trim();return y&&x.includes(' '+y+' ')});
+}
 const chFor=f=>CH.find(x=>x.nome===f.n&&x.bc===isb(f));
 
 function csv(s){
@@ -402,6 +421,8 @@ function renderCal(){
     if(w.length===1){st=' style="background:'+colOf(w[0].f)+';border-color:'+colOf(w[0].f)+';color:#fff"';inner+='<b>'+esc(w[0].p.c[d-1])+'</b>'}
     else if(w.length===2){st=' style="background:linear-gradient(135deg,'+colOf(w[0].f)+' 50%,'+colOf(w[1].f)+' 50%);border-color:transparent;color:#fff"'}
     else if(w.length>2){inner+='<span class="dots">'+w.map(x=>'<i class="dot" style="background:'+colOf(x.f)+'"></i>').join('')+'</span>'}
+    const mm=ps.filter(x=>x.p&&mentions(x.f,d));
+    if(mm.length)inner+='<span class="mdots">'+mm.slice(0,3).map(x=>'<i class="md" style="--c:'+colOf(x.f)+'"></i>').join('')+'</span>';
     h+='<button class="d'+(td?' today':'')+(d===selDay?' sel':'')+(chg?' chg':'')+'"'+st+' data-d="'+d+'">'+inner+'</button>';
   }
   $('#cal').innerHTML=h;
@@ -445,7 +466,11 @@ function detail(){
   const bc=D.bc.filter(p=>p.c[i]).sort((a,b)=>'IDN'.indexOf(a.c[i])-'IDN'.indexOf(b.c[i]));
   h+='<div class="sec">Bombeiros militares de serviço</div>'+(bm.length?bm.map(p=>row(esc(p.nome),lab(p.c[i],0)+' · Integral')).join(''):'<div class="mu">Ninguém escalado.</div>');
   if(D.bc.length)h+='<div class="sec">Bombeiros comunitários de serviço</div>'+(bc.length?bc.map(p=>row(esc(p.nome),lab(p.c[i],1))).join(''):'<div class="mu">Ninguém escalado.</div>');
-  if(D.mis[d])h+='<div class="sec">Missões do dia</div><div class="note">'+esc(D.mis[d])+'</div>';
+  if(D.mis[d]){
+    h+='<div class="sec">Missões do dia</div><div class="note">'+esc(D.mis[d])+'</div>';
+    const men=fol.map(f=>({f,p:find(f)})).filter(x=>x.p&&mentions(x.f,d));
+    if(men.length)h+='<div class="mu" style="margin-top:6px">Cita: '+men.map(x=>'<i class="cd" style="background:'+colOf(x.f)+'"></i> '+esc(x.f.n)).join(' · ')+'</div>';
+  }
   $('#det').innerHTML=h;
 }
 
