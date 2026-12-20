@@ -61,7 +61,7 @@ select,input[type=text],.btn{width:100%;font:inherit;padding:12px;border-radius:
 <body>
 <header class="hero">
 <img class="br" src="brasao.png" alt="" onerror="this.remove()">
-<div class="ey">Corpo de Bombeiros Militar de Santa Catarina</div>
+<div class="ey">CBMSC</div>
 <h1>Escala de Serviço<span>Quartel VDA</span></h1>
 <div class="sb" id="sub">Carregando…</div>
 <div><button class="al hide" id="alert"></button></div>
@@ -103,6 +103,7 @@ const WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const MES=['','janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 let D=null,mode='BM',sel={BM:'',BC:''},selDay=0;
 const BCL={I:'Integral (07h–07h)',D:'Diurno (07h–19h)',N:'Noturno (19h–07h)'};
+const BC_RANGE=q.get('bcrange')||'A13:AJ59';
 const mot=n=>/\*+$/.test(n);
 const lst=m=>m==='BC'?D.bc:D.people;
 const lab=(k,bc)=>bc?(BCL[k]||k):(D.leg[k]||k);
@@ -228,21 +229,37 @@ function showChanges(){
   c.innerHTML=h;c.classList.remove('hide');
 }
 
+/* PME lida só no trecho dos nomes+dias (sem as linhas de números, que fazem o Google apagar letras) */
+function parseBC2(rows,n){
+  const w=Math.max(0,...rows.map(r=>r.length));
+  const st=w-31;
+  if(st<1)return[];
+  const out=[];let bad=0;
+  rows.forEach(r=>{
+    const nm=t(r[0]).replace(/\s+\*/g,'*');
+    if(!nm||/^(recurso|valor total|alocado|dispon|excedente)/i.test(nm))return;
+    const c=Array.from({length:n},(_,k)=>{const x=t(r[st+k]).toUpperCase();if(x&&!/^[IDN]$/.test(x))bad++;return /^[IDN]$/.test(x)?x:''});
+    out.push({nome:nm,esc:'Bombeiro comunitário',c});
+  });
+  return bad?[]:out;
+}
+
 async function go(){
   $('#err').textContent='';
   if(!cfg.id){$('#sub').textContent='Cole o link da planilha abaixo.';return}
   $('#sub').textContent='Atualizando…';
   try{
     const base='https://docs.google.com/spreadsheets/d/'+cfg.id+'/gviz/tq?tqx=out:csv';
-    const [a,b]=await Promise.all([fetch(base+(cfg.gid?'&gid='+cfg.gid:'')),fetch(base+'&sheet=PME&headers=0').catch(()=>null)]);
+    const [a,b,c]=await Promise.all([fetch(base+(cfg.gid?'&gid='+cfg.gid:'')),fetch(base+'&sheet=PME&headers=0&range='+BC_RANGE).catch(()=>null),fetch(base+'&sheet=PME&headers=0').catch(()=>null)]);
     if(!a.ok)throw 0;
     D=parse(csv(await a.text()));
     D.bc=[];
-    try{if(b&&b.ok)D.bc=parseBC(csv(await b.text()),D.n)}catch(e){}
+    try{if(b&&b.ok){const r=parseBC2(csv(await b.text()),D.n);if(r.length>=3)D.bc=r}}catch(e){}
+    if(!D.bc.length)try{if(c&&c.ok)D.bc=parseBC(csv(await c.text()),D.n)}catch(e){}
     start();
     checkChanges();
     const n=new Date();
-    $('#stamp').textContent='Atualizado às '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+' · lidos: '+D.people.length+' militares, '+D.bc.length+' comunitários';
+    $('#stamp').textContent='Atualizado às '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+' · lidos: '+D.people.length+' militares, '+D.bc.length+' comunitários ('+D.bc.reduce((a,p)=>a+p.c.filter(x=>x).length,0)+' serviços)';
   }catch(e){
     $('#sub').textContent=D?'Não consegui atualizar agora':'Não consegui carregar';
     $('#err').textContent='Confere se o link está certo e aberto para qualquer pessoa, e se a aba principal é a primeira da planilha.';
