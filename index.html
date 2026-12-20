@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Minha Escala</title>
+<title>Escala de Serviço · CBMSC</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#c8321e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,7 +13,7 @@
 :root{--bg:#f6f4f1;--card:#fff;--tx:#1c1b1a;--mu:#6b6761;--ac:#c8321e;--ac2:#fbe4df;--bd:#e4e0da}
 @media(prefers-color-scheme:dark){:root{--bg:#141311;--card:#201e1c;--tx:#f1eee9;--mu:#a29d95;--ac:#ff6a52;--ac2:#3a1e19;--bd:#34312d}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 0 env(safe-area-inset-bottom)}
 main{max-width:520px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:4px 0 2px}
 .mu{color:var(--mu);font-size:14px}
@@ -37,19 +37,35 @@ select,input[type=text],.btn{width:100%;font:inherit;padding:12px;border-radius:
 .row span:last-child{color:var(--mu);text-align:right}
 .note{background:var(--ac2);border-radius:10px;padding:10px;margin-top:8px;font-size:14px}
 #err{color:var(--ac);font-size:14px;margin-top:8px}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--bd);background:transparent;color:var(--tx);font:inherit;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.sec{font-weight:600;margin:10px 0 2px;font-size:14px;color:var(--mu)}
+.hero{position:relative;overflow:hidden;color:#fff;padding:calc(30px + env(safe-area-inset-top)) 18px 26px;background:linear-gradient(160deg,rgba(110,14,6,.82),rgba(190,44,26,.78)),url(capa.jpg) center/cover,#8e1c10}
+.hero::after{content:"";position:absolute;right:-30px;bottom:-34px;width:190px;height:190px;opacity:.13;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon fill='white' points='35,4 65,4 58,40 60,42 96,35 96,65 60,58 58,60 65,96 35,96 42,60 40,58 4,65 4,35 40,42 42,40'/%3E%3C/svg%3E") center/contain no-repeat}
+.hero>*{position:relative;z-index:1;max-width:520px;margin-left:auto;margin-right:auto}
+.hero h1{font-size:27px;margin:2px auto 2px}
+.ey{font-size:12px;letter-spacing:.09em;text-transform:uppercase;opacity:.88}
+.sb{font-size:15px;opacity:.92}
+.br{height:46px;margin-bottom:8px;display:block}
+.hero .rf{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;left:auto;max-width:none;margin:0;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
 .hide{display:none}
 </style>
 </head>
 <body>
+<header class="hero">
+<img class="br" src="brasao.png" alt="" onerror="this.remove()">
+<div class="ey">Corpo de Bombeiros Militar de Santa Catarina</div>
+<h1>Escala de Serviço</h1>
+<div class="sb" id="sub">Carregando…</div>
+<button class="rf" id="rf">Atualizar</button>
+</header>
 <main>
-<div class="top">
-<div><h1>🚒 Minha Escala</h1><div class="mu" id="sub">Carregando…</div></div>
-<button class="btn" id="rf">Atualizar</button>
-</div>
 <div id="err"></div>
 
 <div id="app" class="hide">
 <div class="card">
+<div class="seg" id="seg"><button data-m="BM" class="on">Militares (BM)</button><button data-m="BC">Comunitários (BC)</button></div>
 <select id="who" aria-label="Escolha o nome"></select>
 <div class="chips" id="chips"></div>
 </div>
@@ -59,7 +75,8 @@ select,input[type=text],.btn{width:100%;font:inherit;padding:12px;border-radius:
 <div class="grid" id="cal"></div>
 </div>
 <div class="card hide" id="detc"><div id="det"></div></div>
-<div class="card"><div style="font-weight:600;margin-bottom:4px">Meus serviços</div><div id="list"></div></div>
+<div class="card"><div style="font-weight:600;margin-bottom:4px">Serviços do mês</div><div id="list"></div></div>
+<div class="mu" style="text-align:center;margin:4px 0 12px">* motorista (OCV)</div>
 </div>
 
 <div class="card" id="cfgc">
@@ -76,7 +93,11 @@ const t=x=>String(x==null?'':x).trim();
 const nz=s=>t(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const MES=['','janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-let D=null,sel='',selDay=0;
+let D=null,mode='BM',sel={BM:'',BC:''},selDay=0;
+const BCL={I:'Integral (07h–07h)',D:'Diurno (07h–19h)',N:'Noturno (19h–07h)'};
+const mot=n=>/\*+$/.test(n);
+const lst=m=>m==='BC'?D.bc:D.people;
+const lab=(k,bc)=>bc?(BCL[k]||k):(D.leg[k]||k);
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 
 /* configuração: endereço (?id=...&gid=...&nome=...) tem prioridade, senão o que ficou salvo */
@@ -121,7 +142,7 @@ function parse(rows){
   for(let i=dr+1;i<rows.length;i++){
     const r=rows[i];
     if(t(r[cE]).toUpperCase()==='BBMM')break;
-    const nm=t(r[cN]).replace(/\*+/g,'').trim();
+    const nm=t(r[cN]).replace(/\s+\*/g,'*');
     if(nm&&t(r[cE]))people.push({nome:nm,esc:t(r[cE]),c:cols.map(x=>t(r[x]))});
   }
   if(!people.length)throw 0;
@@ -135,15 +156,33 @@ function parse(rows){
   return{people,leg,off,n:cols.length,mis,mo,yr};
 }
 
+function parseBC(rows,n){
+  const h=rows.findIndex(r=>r.some(c=>nz(c)==='nome completo'));
+  if(h<0)return[];
+  const r0=rows[h],cN=r0.findIndex(c=>nz(c)==='nome completo');
+  let st=-1;
+  for(let c=cN+1;c<r0.length-1;c++){if(t(r0[c])==='1'&&t(r0[c+1])==='2'){st=c;break}}
+  if(st<0)return[];
+  const out=[];
+  for(let i=h+1;i<rows.length;i++){
+    const nm=t(rows[i][cN]).replace(/\s+\*/g,'*');
+    if(!nm){if(out.length)break;else continue}
+    out.push({nome:nm,esc:'Bombeiro comunitário',c:Array.from({length:n},(_,k)=>{const x=t(rows[i][st+k]).toUpperCase().slice(0,1);return 'IDN'.includes(x)&&x?x:''})});
+  }
+  return out;
+}
+
 async function go(){
   $('#err').textContent='';
   if(!cfg.id){$('#sub').textContent='Cole o link da planilha abaixo.';return}
   $('#sub').textContent='Atualizando…';
   try{
-    const u='https://docs.google.com/spreadsheets/d/'+cfg.id+'/gviz/tq?tqx=out:csv'+(cfg.gid?'&gid='+cfg.gid:'');
-    const res=await fetch(u);
-    if(!res.ok)throw 0;
-    D=parse(csv(await res.text()));
+    const base='https://docs.google.com/spreadsheets/d/'+cfg.id+'/gviz/tq?tqx=out:csv';
+    const [a,b]=await Promise.all([fetch(base+(cfg.gid?'&gid='+cfg.gid:'')),fetch(base+'&sheet=PME').catch(()=>null)]);
+    if(!a.ok)throw 0;
+    D=parse(csv(await a.text()));
+    D.bc=[];
+    try{if(b&&b.ok)D.bc=parseBC(csv(await b.text()),D.n)}catch(e){}
     start();
     const n=new Date();
     $('#stamp').textContent='Atualizado às '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
@@ -155,21 +194,28 @@ async function go(){
 
 function start(){
   $('#app').classList.remove('hide');
-  const ps=D.people.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
-  $('#who').innerHTML=ps.map(p=>'<option>'+esc(p.nome)+'</option>').join('');
-  const want=cfg.nome&&ps.find(p=>nz(p.nome).includes(nz(cfg.nome)));
-  const last=ls.get('esc-nome');
-  const keep=ps.find(p=>p.nome===sel);
-  sel=(want&&want.nome)||(keep&&keep.nome)||(ps.find(p=>p.nome===last)||ps[0]).nome;
-  $('#who').value=sel;
-  $('#sub').textContent=D.mo?'Escala de '+MES[D.mo]+' de '+D.yr:'Escala carregada';
+  const w=cfg.nome;let found=false;
+  if(w)for(const m of ['BM','BC']){const f=D.bc&&lst(m).find(p=>nz(p.nome).includes(nz(w)));if(f&&!found){mode=m;sel[m]=f.nome;found=true}}
+  else if(ls.get('esc-tipo')==='BC'&&D.bc.length&&!sel.BM)mode='BC';
+  for(const m of ['BM','BC']){
+    const L=lst(m);
+    if(!L.some(p=>p.nome===sel[m]))sel[m]=(L.find(p=>p.nome===ls.get('esc-nome-'+m))||L[0]||{nome:''}).nome;
+  }
+  if(!lst(mode).length)mode='BM';
+  $('#sub').textContent=D.mo?MES[D.mo][0].toUpperCase()+MES[D.mo].slice(1)+' de '+D.yr:'Escala carregada';
   draw();
 }
 
 function draw(){
-  const p=D.people.find(x=>x.nome===sel);if(!p)return;
+  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  const L=lst(mode).slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  $('#who').innerHTML=L.map(p=>'<option>'+esc(p.nome)+'</option>').join('');
+  $('#who').value=sel[mode];
+  const p=L.find(x=>x.nome===sel[mode]);
+  if(!p){$('#list').innerHTML='<div class="mu">Sem dados para mostrar.</div>';$('#cal').innerHTML='';$('#chips').innerHTML='';return}
+  const bc=mode==='BC';
   const days=p.c.filter(x=>x).length;
-  $('#chips').innerHTML='<span class="chip">'+esc(p.esc)+'</span><span class="chip">'+days+(days===1?' serviço':' serviços')+' no mês</span>';
+  $('#chips').innerHTML='<span class="chip">'+esc(p.esc)+'</span>'+(mot(p.nome)?'<span class="chip">Motorista (OCV)</span>':'')+'<span class="chip">'+days+(days===1?' serviço':' serviços')+' no mês</span>';
   $('#mon').textContent=D.mo?MES[D.mo][0].toUpperCase()+MES[D.mo].slice(1)+' '+D.yr:'Calendário';
   $('#wds').innerHTML=WD.map(w=>'<div class="wd">'+w[0]+'</div>').join('');
   const now=new Date();
@@ -182,8 +228,8 @@ function draw(){
   }
   $('#cal').innerHTML=h;
   let l='';
-  p.c.forEach((k,i)=>{if(k)l+='<div class="row"><span>'+WD[(D.off+i)%7]+', '+String(i+1).padStart(2,'0')+'</span><span>'+esc(D.leg[k]||k)+'</span></div>'});
-  $('#list').innerHTML=l||'<div class="mu">Nenhum serviço de guarnição neste mês.</div>';
+  p.c.forEach((k,i)=>{if(k)l+='<div class="row"><span>'+WD[(D.off+i)%7]+', '+String(i+1).padStart(2,'0')+'</span><span>'+esc(lab(k,bc))+'</span></div>'});
+  $('#list').innerHTML=l||'<div class="mu">Nenhum serviço neste mês.</div>';
   detail();
 }
 
@@ -192,14 +238,18 @@ function detail(){
   if(!selDay){c.classList.add('hide');return}
   c.classList.remove('hide');
   const d=selDay,i=d-1;
-  let h='<div style="font-weight:600;margin-bottom:4px">'+WD[(D.off+i)%7]+', '+String(d).padStart(2,'0')+' · quem está de serviço</div>';
-  const w=D.people.filter(p=>p.c[i]);
-  h+=w.length?w.map(p=>'<div class="row"><span>'+esc(p.nome)+'</span><span>'+esc(D.leg[p.c[i]]||p.c[i])+'</span></div>').join(''):'<div class="mu">Ninguém escalado neste dia.</div>';
-  if(D.mis[d])h+='<div class="note">'+esc(D.mis[d])+'</div>';
+  const row=(a,b)=>'<div class="row"><span>'+esc(a)+'</span><span>'+esc(b)+'</span></div>';
+  const bm=D.people.filter(p=>p.c[i]);
+  const bc=D.bc.filter(p=>p.c[i]).sort((a,b)=>'IDN'.indexOf(a.c[i])-'IDN'.indexOf(b.c[i]));
+  let h='<div style="font-weight:600">'+WD[(D.off+i)%7]+', '+String(d).padStart(2,'0')+' · quem está de serviço</div>';
+  h+='<div class="sec">Bombeiros militares</div>'+(bm.length?bm.map(p=>row(p.nome,lab(p.c[i],0)+' · Integral')).join(''):'<div class="mu">Ninguém escalado.</div>');
+  if(D.bc.length)h+='<div class="sec">Bombeiros comunitários</div>'+(bc.length?bc.map(p=>row(p.nome,lab(p.c[i],1))).join(''):'<div class="mu">Ninguém escalado.</div>');
+  if(D.mis[d])h+='<div class="sec">Missões do dia</div><div class="note">'+esc(D.mis[d])+'</div>';
   $('#det').innerHTML=h;
 }
 
-$('#who').addEventListener('change',e=>{sel=e.target.value;cfg.nome='';ls.set('esc-nome',sel);draw()});
+$('#who').addEventListener('change',e=>{sel[mode]=e.target.value;cfg.nome='';ls.set('esc-nome-'+mode,sel[mode]);draw()});
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m==='BC'&&!D.bc.length){$('#err').textContent='Não consegui ler a aba PME (comunitários).';return}$('#err').textContent='';mode=b.dataset.m;cfg.nome='';ls.set('esc-tipo',mode);draw()});
 $('#cal').addEventListener('click',e=>{const b=e.target.closest('.d');if(!b)return;selDay=selDay===+b.dataset.d?0:+b.dataset.d;draw()});
 $('#rf').addEventListener('click',go);
 $('#sv').addEventListener('click',()=>{
