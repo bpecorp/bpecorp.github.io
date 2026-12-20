@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Escala">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%92%3C/text%3E%3C/svg%3E">
 <style>
-:root{--brasao:100px; /* TAMANHO DO BRASÃO: altura em pixels (ex.: 60px, 80px, 100px) */
+:root{--brasao:80px; /* TAMANHO DO BRASÃO: altura em pixels (ex.: 60px, 80px, 100px) */
 --bg:#f6f4f1;--card:#fff;--tx:#1c1b1a;--mu:#6b6761;--ac:#c8321e;--ac2:#fbe4df;--bd:#e4e0da}
 @media(prefers-color-scheme:dark){:root{--bg:#141311;--card:#201e1c;--tx:#f1eee9;--mu:#a29d95;--ac:#ff6a52;--ac2:#3a1e19;--bd:#34312d}}
 *{box-sizing:border-box}
@@ -115,6 +115,7 @@ input[type=text],.btn{width:100%;font:inherit;padding:12px;border-radius:10px;bo
 <button class="btn" id="sv">Salvar e carregar</button>
 <div class="mu" style="margin-top:8px" id="stamp"></div>
 </div>
+<div class="mu" style="text-align:center;margin:4px 0 20px;font-size:13px">Ferramenta informal, não é sistema oficial.<br>Confira sempre a escala oficial.</div>
 </main>
 <script>
 const $=s=>document.querySelector(s);
@@ -133,7 +134,8 @@ if(!Array.isArray(fol))fol=[];
 const saveFol=()=>ls.set('esc-fol',JSON.stringify(fol));
 
 const q=new URLSearchParams(location.search);
-const cfg={id:q.get('id')||ls.get('esc-id'),gid:q.get('gid')||ls.get('esc-gid'),nome:q.get('nome')||''};
+const cfg={id:q.get('id')||ls.get('esc-id'),gid:q.get('id')?(q.get('gid')||''):(q.get('gid')||ls.get('esc-gid')),nome:q.get('nome')||''};
+if(q.get('id')){ls.set('esc-id',cfg.id);ls.set('esc-gid',cfg.gid)}
 const BC_RANGE=q.get('bcrange')||'A13:AJ59';
 function fromLink(s){const m=s.match(/\/d\/([\w-]+)/),g=s.match(/[#&?]gid=(\d+)/);return m?{id:m[1],gid:g?g[1]:''}:null}
 
