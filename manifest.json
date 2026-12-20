@@ -1,0 +1,26 @@
+{
+  "name": "Escala de Serviço - Quartel VDA",
+  "short_name": "Escala VDA",
+  "description": "Escala de serviço do Quartel de Videira (CBMSC)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#c8321e",
+  "theme_color": "#c8321e",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

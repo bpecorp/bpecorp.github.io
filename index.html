@@ -5,6 +5,8 @@
 <title>Escala de Serviço · Quartel VDA</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#c8321e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Escala">
@@ -61,7 +63,7 @@ select,input[type=text],.btn{width:100%;font:inherit;padding:12px;border-radius:
 <body>
 <header class="hero">
 <img class="br" src="brasao.png" alt="" onerror="this.remove()">
-<div class="ey">Corpo de Bombeiros Militar de Santa Catarina</div>
+<div class="ey">CBMSC</div>
 <h1>Escala de Serviço<span>Quartel VDA</span></h1>
 <div class="sb" id="sub">Carregando…</div>
 <div><button class="al hide" id="alert"></button></div>
@@ -96,6 +98,7 @@ select,input[type=text],.btn{width:100%;font:inherit;padding:12px;border-radius:
 </main>
 <script>
 const $=s=>document.querySelector(s);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const t=x=>String(x==null?'':x).trim();
 const nz=s=>t(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -103,7 +106,7 @@ const WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const MES=['','janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 let D=null,mode='BM',sel={BM:'',BC:''},selDay=0;
 const BCL={I:'Integral (07h–07h)',D:'Diurno (07h–19h)',N:'Noturno (19h–07h)'};
-const BC_RANGE=q.get('bcrange')||'A13:AJ59';
+const BC_RANGE=new URLSearchParams(location.search).get('bcrange')||'A13:AJ59';
 const mot=n=>/\*+$/.test(n);
 const lst=m=>m==='BC'?D.bc:D.people;
 const lab=(k,bc)=>bc?(BCL[k]||k):(D.leg[k]||k);
@@ -254,7 +257,7 @@ async function go(){
     if(!a.ok)throw 0;
     D=parse(csv(await a.text()));
     D.bc=[];
-    try{if(b&&b.ok){const r=parseBC2(csv(await b.text()),D.n);if(r.length>=3)D.bc=r}}catch(e){}
+    try{if(b&&b.ok){const r=parseBC2(csv(await b.text()),D.n);if(r.length>=1)D.bc=r}}catch(e){}
     if(!D.bc.length)try{if(c&&c.ok)D.bc=parseBC(csv(await c.text()),D.n)}catch(e){}
     start();
     checkChanges();
